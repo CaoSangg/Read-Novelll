@@ -114,15 +114,18 @@ async def test_home_modal_semantics_and_original_copy(async_client, key, title, 
 
 @pytest.mark.asyncio
 async def test_read_link_preserves_source_and_is_not_a_fake_reader(async_client):
-    parser = HomeParser((await async_client.get("/")).text)
+    home = await async_client.get("/")
+    assert home.status_code == 200
+    parser = HomeParser(home.text)
     links = [attrs for tag, attrs in parser.elements if tag == "a"]
     assert len(links) == 1
+    assert "hitbox-tome" in links[0]["class"].split()
     href = links[0]["href"]
     assert href == "/novel/khau-van-tien-dao/1"
-    source = (Path(__file__).resolve().parents[1] / "src/app/page.tsx").read_text(encoding="utf-8")
-    assert f'href="{href}"' in source
-    # Reader now uses PostgreSQL; no initialized pool must not serve fake content.
-    assert (await async_client.get(href)).status_code == 503
+    # Without an initialized pool, the Reader must report unavailable data.
+    reader = await async_client.get(href)
+    assert reader.status_code == 503
+    assert reader.json() == {"detail": "Novel data is temporarily unavailable."}
 
 
 @pytest.mark.asyncio
