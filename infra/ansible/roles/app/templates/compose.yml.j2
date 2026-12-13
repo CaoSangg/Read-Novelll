@@ -1,0 +1,42 @@
+name: readnovel
+services:
+  app:
+    image: "{{ ecr_registry }}/readnovel-{{ release_env }}-app@{{ app_digest }}"
+    platform: linux/arm64
+    pull_policy: never
+    restart: unless-stopped
+    env_file:
+      - ./runtime.env
+    environment:
+      ENVIRONMENT: production
+      ALLOWED_HOSTS: "{{ public_host }},127.0.0.1"
+      ALLOWED_ORIGINS: "https://{{ public_host }}"
+      TRUSTED_PROXIES: "172.30.71.2"
+      DEBUG_DB_QUERY: "false"
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    networks: [web]
+  caddy:
+    image: "caddy@{{ caddy_digest }}"
+    platform: linux/arm64
+    restart: unless-stopped
+    pull_policy: never
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      web:
+        ipv4_address: 172.30.71.2
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    depends_on:
+      app:
+        condition: service_healthy
+networks:
+  web:
+    ipam:
+      config:
+        - subnet: 172.30.71.0/24
+volumes:
+  certificates: {}

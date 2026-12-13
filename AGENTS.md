@@ -2,24 +2,29 @@
 
 - **Dự án** S-ReadNovel
 - **Nhánh phát triển** `feature/aws-migration`.
-- **Mốc xác nhận ngày 21/11/2026** Developer đã nghiệm thu thủ công Bước 4. Bước tiếp theo là Docker hóa FastAPI.
+- **Repository** [CaoSangg/Read-Novelll](https://github.com/CaoSangg/Read-Novelll), ID `1446772454`. Developer đã đổi tên từ `CaoSangg/KVTD-Read_And_Play`. Hai tên cùng trỏ đến một repo.
+- **Mốc 12/12/2026** Đọc [trạng thái dự án](PROJECT_STATE.md) và [bàn giao 7A.1](STEP7A1_HANDOFF_REPORT.md) trước khi lập kế hoạch. Chỉ làm việc local ở mốc này.
 
 ## 1. Trạng thái Phase 1.5
 
 | Bước | Trạng thái |
 |---|---|
-| 1 — Audit Supabase | COMPLETED |
-| 2 — PostgreSQL Schema & Python Pool | COMPLETED |
-| 3 — Authentication & Session | COMPLETED |
-| 4 — Jinja2 UI & Reader Engine | COMPLETED — developer đã nghiệm thu thủ công |
-| 5 — Docker hóa FastAPI | NEXT — NOT STARTED |
-| 6 — GitHub Actions CI/CD | NOT STARTED trong phạm vi FastAPI Phase 1.5 |
-| 7–10 — AWS, migration, rehearsal và cutover | Chưa nghiệm thu. Xác minh roadmap đã được developer duyệt trước khi triển khai. |
+| 1 — Audit Supabase | ACCEPTED |
+| 2 — PostgreSQL Schema & Python Pool | ACCEPTED |
+| 3 — Authentication & Session | ACCEPTED |
+| 4 — Jinja2 UI & Reader Engine | ACCEPTED — developer đã nghiệm thu thủ công |
+| 5 — Docker ARM64, Compose và healthcheck | ACCEPTED · `9f09868` |
+| 6 — FastAPI GitHub Actions CI | ACCEPTED · [run #2](https://github.com/CaoSangg/Read-Novelll/actions/runs/48947070713), `a70bf3d8`, 4/4 SUCCESS |
+| 6 — AWS CD | DESIGN ONLY · Chưa có workflow triển khai AWS |
+| 7A — Thiết kế AWS | DESIGN READY · Kiểm tra local, chưa xác minh triển khai thật |
+| 7A.1 — Bàn giao và rà soát | IN PROGRESS · Chờ developer review, tiếp tục lập kế hoạch local |
+| 7B — Provision | NOT STARTED / NOT AUTHORIZED · Chưa được phép kiểm tra account đích |
+| 8–10 — PostgreSQL production, diễn tập di trú và cutover | PENDING |
 
 - FastAPI/Jinja2 và Vanilla JavaScript là stack migration. Code khai báo Python ≥3.11 và Ruff target `py311`. Môi trường local đã kiểm tra dùng Python 3.12. PostgreSQL 16 dùng `pgvector`, `pg_trgm`, Psycopg 3 và `AsyncConnectionPool`.
 - Bước 4 bao gồm Jinja2 UI, điều hướng Reader, TOC và Forward Jump Confirmation, Resume, Manual Completion, Offline Sync, Guest/Auth Bookmark, tích hợp đăng nhập/đăng xuất, account isolation, Guest/Auth Simplification và Final UI/UX Hotfix.
 - Bản cũ hiện hành dùng Next.js 14, React, TypeScript, Tailwind CSS, Supabase và Vercel. Giữ production và mã legacy cho tới cutover được developer phê duyệt.
-- Compose PostgreSQL dành cho test và GitHub workflows cũ đã tồn tại. Trạng thái Bước 5–6 chỉ tính theo phạm vi FastAPI được giao và nghiệm thu.
+- Compose local và CI FastAPI độc lập với production Vercel/Supabase. Giữ nguyên workflows legacy.
 
 ### Baseline lịch sử khi kết thúc Bước 4
 
@@ -43,7 +48,7 @@ Nếu tài liệu bắt buộc thiếu trong clone, báo rõ tài liệu thiếu
 ## 3. Bảo vệ Git, workspace và production
 
 - Xác minh đúng repository và nhánh `feature/aws-migration` trước khi sửa. Bảo vệ các thay đổi staged, modified, untracked và tài sản bị ignore. Chỉ sửa trong phạm vi được giao.
-- Developer tự kiểm tra, commit và push checkpoint Bước 4 lên nhánh này. Agent không tự commit, push hoặc tạo PR. Giữ `main` ngoài phạm vi merge trước quyết định cutover.
+- Developer tự kiểm tra, commit và push checkpoint trên nhánh này. Agent không tự commit, push hoặc tạo PR. Giữ `main` ngoài phạm vi merge trước quyết định cutover. Push lên `main` kích hoạt workflow production Vercel hiện có.
 - Không chạy `git reset`, `git clean`, force-push, xóa volume Docker, drop/truncate database hoặc thao tác phá hủy dữ liệu. Không xóa hoặc viết đè mã Next.js/Supabase, dữ liệu legacy hoặc file `.env`.
 - `/src/`, `/supabase/` và tài liệu cục bộ trong `/docs/` nằm ngoài checkpoint này theo quyết định của developer. Giữ nguyên nội dung trên máy và quy tắc `.gitignore`. File đã được Git theo dõi vẫn cần được bảo toàn. Không tự untrack hoặc xóa dữ liệu chỉ vì có quy tắc ignore.
 - Giữ nguyên production Vercel/Supabase, DNS, AWS, deployment workflows, Dockerfile và Compose khi chúng nằm ngoài nhiệm vụ. Thay đổi cloud hoặc cutover cần quyết định riêng của developer.
@@ -139,17 +144,20 @@ node --test $jsTests
 .\.venv\Scripts\python.exe -X utf8 -m scripts.check_reader_resume_browser --database $qaDatabase --suite guest --history-mode auto
 ```
 
-## 8. Next Milestone — Step 5: Dockerize FastAPI
+## 8. Mốc tiếp theo — Step 7A.1 và điều kiện vào 7B
 
-- Khi developer giao Bước 5, audit Docker/Compose có sẵn rồi xây multi-stage Dockerfile cho FastAPI, runtime non-root, healthcheck, Local Docker Compose và xác minh build/run ARM64. Giữ Node.js ngoài production runtime nếu ứng dụng không cần. Runtime ban đầu: 1 FastAPI container, 1 Uvicorn worker. Không tự tăng workers hoặc replicas khi rate limiter còn in-memory. Việc mở rộng cần đánh giá lại rate limiting, connection pool và session behavior.
-- Tái sử dụng endpoint đã có. `GET /api/health` kiểm liveness của tiến trình và không query DB. `GET /api/health/readiness` dùng connection pool chạy `SELECT 1`, trả 200 khi sẵn sàng hoặc 503 khi DB không sẵn sàng.
-- Kiểm tra kết nối PostgreSQL trong Compose local, giữ an toàn migrations, volume và dữ liệu đã có. Xác minh startup, readiness và runtime bằng dữ liệu test riêng. Bước 5 chỉ đóng gói và kiểm thử local, chưa triển khai AWS.
-- Checklist cũ mô tả 2 EC2 + ECR. Các phương án DevSecOps sau đó có K3s/Harbor/Terraform/Ansible. Xác minh kế hoạch mới nhất do developer phê duyệt trước Bước 6–10. Không tự chọn hạ tầng hoặc cutover từ checklist lịch sử.
+- Đích cuối là AWS EC2. Vận hành ngắn hạn để kiểm thử, lưu bằng chứng demo/CV và chuẩn bị dừng, thu hồi, khôi phục an toàn. Giữ nguyên Next.js/Vercel/Supabase cho đến khi developer duyệt cutover.
+- Ưu tiên AWS cá nhân. Báo cáo 7A ghi nhận role Academy bị explicit deny khi đọc VPC. Không tìm cách vượt giới hạn. Chưa xác minh account cá nhân, role, Region, quota, credits hoặc chi phí thực tế.
+
+- Terraform và Ansible cho hai EC2 Graviton Ubuntu 24.04 ARM64. App public chạy Caddy và FastAPI trong Docker Compose. DB private chạy PostgreSQL 16 với pgvector, data EBS gp3 50 GiB và backup qua S3 Gateway Endpoint. ECR Private, GitHub OIDC. K3s, Kubernetes, EKS và Harbor ngoài phạm vi.
+- Giữ 1 container FastAPI, 1 Uvicorn worker khi rate limiter còn in-memory. Liveness `GET /api/health` không query DB. Readiness `GET /api/health/readiness` chạy `SELECT 1` qua pool và trả 200 hoặc 503.
+- 7A.1 chỉ rà soát local. Lập phương án tách Terraform theo đợt trước khi cấp tài nguyên. Root hiện mô tả cả network và compute. Không gọi AWS, apply/destroy, deploy, đổi secrets, DNS, production, DB cũ hoặc di trú dữ liệu. Không đưa state, plan, credentials hoặc biến nhạy cảm vào Git.
+- Developer duyệt 7A.1 và cho phép riêng 7B.0 thì mới kiểm tra account đích ở chế độ chỉ đọc. Trước mỗi đợt thay đổi, cần duyệt account/role, Region, quyền, chi phí (55 USD/tháng, cảnh báo 80%), plan, state, mạng, backup/restore, cleanup và rollback. Mount safety và runtime PostgreSQL production thuộc Bước 8.
 
 ### Tài liệu tham khảo cục bộ
 
-Thư mục `docs/` có thể không có clone. Các tài liệu sau là tham chiếu bổ sung khi có trên máy.
+Các tài liệu lịch sử sau là tùy chọn và có thể chỉ tồn tại trong workspace của developer.
 
-- [Checklist Phase 1.5](docs/Checklist_10buoc_phase1.5_FASTAPI.md) và [PLAN3.1](docs/PLAN3.1.md) dùng tra lịch sử, phạm vi và acceptance criteria.
-- [D1–D15 và phần thay thế Guest/Auth](docs/STEP4_7_0_POLICY_APPROVED.md), [Guest/Auth Simplification](docs/STEP4_7_GUEST_AUTH_SIMPLIFICATION_REPORT.md) và [Final UI/UX Hotfix](docs/STEP4_FINAL_UI_UX_HOTFIX_REPORT.md) ghi chính sách và bằng chứng Bước 4.
+- `docs/Checklist_10buoc_phase1.5_FASTAPI.md` và `docs/PLAN3.1.md` dùng tra lịch sử, phạm vi và acceptance criteria.
+- `docs/STEP4_7_0_POLICY_APPROVED.md`, `docs/STEP4_7_GUEST_AUTH_SIMPLIFICATION_REPORT.md` và `docs/STEP4_FINAL_UI_UX_HOTFIX_REPORT.md` ghi chính sách và bằng chứng Bước 4.
 - `app/`, `db/migrations/`, `scripts/` và `tests/` là nguồn để kiểm lại hành vi trên đúng checkout.

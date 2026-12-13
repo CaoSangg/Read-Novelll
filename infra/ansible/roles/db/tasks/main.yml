@@ -1,0 +1,82 @@
+---
+- name: Require separately verified offline bundle and image
+  ansible.builtin.assert:
+    that:
+      - bundle_sha256 is match('^[0-9a-f]{64}$')
+      - postgres_image_id is match('^sha256:[0-9a-f]{64}$')
+
+- name: Transfer reviewed bundle via SSH
+  ansible.builtin.copy:
+    src: "{{ offline_bundle }}"
+    dest: /etc/readnovel/bootstrap.tar
+    mode: '0600'
+
+- name: Hash the transferred archive
+  ansible.builtin.stat:
+    path: /etc/readnovel/bootstrap.tar
+    checksum_algorithm: sha256
+  register: transfer
+
+- name: Fail before extraction on any mismatch
+  ansible.builtin.assert:
+    that: transfer.stat.checksum == bundle_sha256
+
+- name: Allocate clean directory for this exact package set
+  ansible.builtin.tempfile:
+    state: directory
+    path: /etc/readnovel
+  register: staging
+
+- name: Process approved offline contents
+  block:
+    - name: Extract archive with flat deb directory and postgres.tar
+      ansible.builtin.unarchive:
+        src: /etc/readnovel/bootstrap.tar
+        remote_src: true
+        dest: "{{ staging.path }}"
+
+    - name: Install complete local dependency set without downloads
+      ansible.builtin.shell: apt-get --no-download --no-remove -y install ./deb/*.deb
+      args:
+        chdir: "{{ staging.path }}"
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+        LC_ALL: C
+      register: packages
+      changed_when: "'0 upgraded, 0 newly installed' not in packages.stdout"
+
+    - name: Ensure Docker Engine is available for local image inspection
+      ansible.builtin.systemd_service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Load the approved single-platform archive
+      ansible.builtin.command: docker image load -i postgres.tar
+      args:
+        chdir: "{{ staging.path }}"
+      changed_when: true
+
+    - name: Inspect the pinned PostgreSQL image
+      ansible.builtin.command: docker image inspect readnovel-postgres:offline
+      register: inspected
+      changed_when: false
+
+    - name: Verify platform and image configuration digest
+      ansible.builtin.assert:
+        that:
+          - (inspected.stdout | from_json | first).Architecture == 'arm64'
+          - (inspected.stdout | from_json | first).Os == 'linux'
+          - (inspected.stdout | from_json | first).Id == postgres_image_id
+  always:
+    - name: Remove only this run's extracted temporary files
+      ansible.builtin.file:
+        state: absent
+        path: "{{ staging.path }}"
+
+- name: Prepare empty mount point without creating PGDATA
+  ansible.builtin.file:
+    path: /mnt/db-data
+    state: directory
+    mode: '0750'
+  when: "'/mnt/db-data' not in (ansible_facts.mounts | map(attribute='mount') | list)"

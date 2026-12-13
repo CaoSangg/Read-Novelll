@@ -1,0 +1,20 @@
+name: readnovel-db
+services:
+  db:
+    image: readnovel-postgres:offline
+    platform: linux/arm64
+    pull_policy: never
+    restart: "no"
+    ports:
+      - "{{ db_private_ip }}:5432:5432"
+    volumes:
+      - type: bind
+        source: /mnt/db-data/pgdata
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 6

@@ -1,0 +1,14 @@
+all:
+  vars:
+    ansible_user: ubuntu
+    ansible_ssh_common_args: "-o StrictHostKeyChecking=yes -o ForwardAgent=no"
+  children:
+    application:
+      hosts:
+        rn-app:
+          ansible_host: 192.0.2.10
+    database:
+      hosts:
+        rn-db:
+          ansible_host: 10.0.2.10
+          ansible_ssh_common_args: "-o StrictHostKeyChecking=yes -o ForwardAgent=no -o ProxyJump=rn-jump"

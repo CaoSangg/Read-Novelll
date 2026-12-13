@@ -1,0 +1,29 @@
+---
+- name: Require approved registry and digest pins
+  ansible.builtin.assert:
+    that:
+      - ecr_registry is match('^[0-9]{12}[.]dkr[.]ecr[.](us-east-1|ap-southeast-1)[.]amazonaws[.]com$')
+      - release_env in ['lab', 'production']
+      - admin_ip is match('^([0-9]{1,3}[.]){3}[0-9]{1,3}$')
+      - app_digest is match('^sha256:[0-9a-f]{64}$')
+      - caddy_digest is match('^sha256:[0-9a-f]{64}$')
+      - public_host is match('^[a-z0-9][a-z0-9.-]+[.][a-z]{2,}$')
+
+- name: Install Ubuntu Docker Engine and Compose v2
+  ansible.builtin.apt:
+    name: [docker.io, docker-compose-v2, ca-certificates]
+    update_cache: true
+    state: present
+
+- name: Start Docker Engine
+  ansible.builtin.systemd_service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Stage application configuration without starting containers
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/readnovel/{{ item }}"
+    mode: '0600'
+  loop: [compose.yml, Caddyfile]

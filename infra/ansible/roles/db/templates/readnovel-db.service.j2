@@ -1,0 +1,23 @@
+[Unit]
+Description=ReadNovel PostgreSQL (Step 8, existing cluster only)
+Requires=docker.service
+RequiresMountsFor=/mnt/db-data
+BindsTo=mnt-db\x2ddata.mount
+After=docker.service mnt-db\x2ddata.mount
+
+[Service]
+Type=simple
+WorkingDirectory=/etc/readnovel
+ExecStartPre=/usr/bin/mountpoint -q /mnt/db-data
+ExecStartPre=/bin/sh -ec 'test "$(findmnt -nr -M /mnt/db-data -o UUID)" = "{{ filesystem_uuid }}"'
+ExecStartPre=/usr/bin/grep -Fxq "{{ filesystem_uuid }}" /mnt/db-data/.ebs_mounted_ok
+ExecStartPre=/usr/bin/grep -Fxq 16 /mnt/db-data/pgdata/PG_VERSION
+ExecStartPre=/bin/sh -ec 'test "$(docker image inspect --format={{ "{{.Id}}" }} readnovel-postgres:offline)" = "{{ postgres_image_id }}"'
+ExecStart=/usr/bin/docker compose up --pull never --no-build --abort-on-container-exit --exit-code-from db
+ExecStop=/usr/bin/docker compose stop -t 90
+TimeoutStopSec=120
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

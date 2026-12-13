@@ -1,0 +1,8 @@
+{{ public_host }} {
+    # Pre-cutover smoke tests only. Public access needs a separate review.
+    @outside not remote_ip {{ admin_ip }}/32
+    respond @outside 403
+    reverse_proxy app:8000 {
+        header_up X-Forwarded-For {remote_host}
+    }
+}

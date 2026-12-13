@@ -17,6 +17,35 @@ env/
 # Environment template
 !.env.example
 
+# Local credentials and infrastructure artifacts outside infra/
+.aws/
+/.ssh/
+/credentials
+/secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+.terraform/
+*.tfstate*
+*.tfvars*
+*.tfplan*
+*.plan
+*.tfbackend
+*.tflock
+plan.json
+inventory.local*
+
+# Local database storage and exports (keep db/migrations and db/seeds)
+/volumes/
+/pgdata/
+/backups/
+*.dump
+*.backup
+*.sql.gz
+
 # Python Test & Coverage Artifacts
 .pytest_cache*/
 .ruff_cache/

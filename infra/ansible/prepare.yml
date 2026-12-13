@@ -1,0 +1,30 @@
+---
+- name: Prepare hosts only after the separate provisioning review
+  hosts: application:database
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  pre_tasks:
+    - name: Require explicit approval before connecting
+      ansible.builtin.assert:
+        that:
+          - step7b_approved | default(false) == true
+          - inventory_file | basename != 'inventory.example.yml'
+          - groups.application | length == 1
+          - groups.database | length == 1
+          - groups.application | intersect(groups.database) | length == 0
+          - groups.application | map('extract', hostvars, 'ansible_host') | first != groups.database | map('extract', hostvars, 'ansible_host') | first
+    - name: Identify the guest OS
+      ansible.builtin.setup:
+    - name: Require Noble ARM64
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == "Ubuntu"
+          - ansible_facts.distribution_version == "24.04"
+          - ansible_facts.architecture == "aarch64"
+  roles:
+    - role: common
+    - role: app
+      when: inventory_hostname in groups.application
+    - role: db
+      when: inventory_hostname in groups.database

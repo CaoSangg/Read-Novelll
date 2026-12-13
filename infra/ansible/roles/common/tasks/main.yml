@@ -1,0 +1,15 @@
+---
+- name: Create non-login service account without Docker socket privileges
+  ansible.builtin.user:
+    name: readnovel
+    system: true
+    create_home: false
+    shell: /usr/sbin/nologin
+
+- name: Protect configuration and staging
+  ansible.builtin.file:
+    path: /etc/readnovel
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
